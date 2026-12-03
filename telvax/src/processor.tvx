@@ -1,0 +1,45 @@
+# src/text_processor.py: the names and places, then the phone numbers and the emails, each replaced by as many
+# asterisks as it has characters.
+from ner.entities import Recognizer, load
+from detectors import extract_named_entities, detect_phone_numbers, detect_emails
+
+let PSEUDONYMIZED_ENTITY_LABELS = ["PERSON", "GPE"]
+
+# The model: NER_MODEL_DIR, or models/distilbert-ner-int8 (dslim/distilbert-NER exported to ONNX and quantized to int8,
+# see the README). Its PER and LOC are reported as spaCy's PERSON and GPE.
+fn recognizer() -> Result[Recognizer, Text]:
+    let rename: Map[Text, Text] = std.map.new()
+    rename.insert("PER", "PERSON")
+    rename.insert("LOC", "GPE")
+    load(std.env.get("NER_MODEL_DIR").unwrap_or("models/distilbert-ner-int8"), rename)
+
+fn stars(n: Int) -> Text:
+    var out = ""
+    for i in range(n):
+        out = out + "*"
+    out
+
+fn pseudonymize(r: Recognizer, text: Text) -> Result[Text, Text]:
+    std.log.info("Starting text pseudonymization.")
+    let found = extract_named_entities(r, text)?
+    let phones = detect_phone_numbers(text)
+    let emails = detect_emails(text)
+    var chars = text.chars()
+    # From the last entity to the first, as the Python, so the positions of the others stay right.
+    var i = std.math.to_int(found.len()) - 1
+    while i >= 0:
+        let (start, end, label) = found.get(i).unwrap()
+        if PSEUDONYMIZED_ENTITY_LABELS.contains(label):
+            for k in range(start, end):
+                chars[k] = "*"
+            std.log.info(f"Pseudonymized entity (type: {label})")
+        i = i - 1
+    var out = std.text.join(chars, "")
+    for phone in phones:
+        out = out.replace(phone, stars(std.math.to_int(phone.chars().len())))
+        std.log.info("Pseudonymized phone number")
+    for email in emails:
+        out = out.replace(email, stars(std.math.to_int(email.chars().len())))
+        std.log.info("Pseudonymized email address")
+    std.log.info("Pseudonymization complete.")
+    Ok(out)

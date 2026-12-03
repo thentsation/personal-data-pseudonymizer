@@ -1,0 +1,16 @@
+# src/detectors/: names and places with a token-classification model (the `ner` package; spaCy's model cannot be
+# exported to ONNX, see the README), phone numbers and emails with the same regular expressions as the Python.
+from ner.entities import Recognizer, entities
+
+let EMAIL_PATTERN = "\\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}\\b"
+let PHONE_PATTERN = "\\+\\d{1,2}\\s?\\(\\d{1,3}\\)\\s?\\d{3,4}-\\d{4}"
+
+# NamedEntityDetector.extract_named_entities: (start, end, label), in characters, in order.
+fn extract_named_entities(r: Recognizer, text: Text) -> Result[List[(Int, Int, Text)], Text]:
+    Ok(entities(r, text)? |> std.iter.map(e => (e.start, e.end, e.label)))
+
+fn detect_phone_numbers(text: Text) -> List[Text]:
+    std.text.find_all(text, PHONE_PATTERN)
+
+fn detect_emails(text: Text) -> List[Text]:
+    std.text.find_all(text, EMAIL_PATTERN)

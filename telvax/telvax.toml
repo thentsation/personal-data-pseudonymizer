@@ -1,0 +1,9 @@
+[package]
+name = "pseudonymizer"
+version = "0.1.0"
+edition = "2026"
+description = "Pseudonymize names, locations, phone numbers and emails in free text: the Telvax version of this repository"
+entry = "src/main.tvx"
+
+[dependencies]
+ner = "^0.1"

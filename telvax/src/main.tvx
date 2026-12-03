@@ -1,0 +1,23 @@
+# src/main.py: pseudonymize the text given, or the built-in sample with --sample, or what comes on stdin.
+#   tvpm run main --sample
+#   tvpm run main "Ana Souza lives in Lisbon."
+#   echo "..." | tvpm run main
+from processor import recognizer, pseudonymize
+
+let SAMPLE_TEXT = "The applicant John Doe, living at Maple Street, has the phone number +1 (415) 555-1234, and his email is john.doe@example.com. He also visited New York."
+
+# Pseudonymize names, locations, phone numbers and emails in free text.
+fn main(text: Text? = None, sample: Bool = False) -> Result[(), Text]:
+    var input = SAMPLE_TEXT
+    if not sample:
+        match text:
+            case Some(t):
+                input = t
+            case None:
+                input = std.io.read_stdin()?
+    let output = pseudonymize(recognizer()?, input)?
+    print("Original text:")
+    print(input)
+    print("\nPseudonymized text:")
+    print(output)
+    Ok(())

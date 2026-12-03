@@ -1,0 +1,46 @@
+# tests/test_email_detector.py, test_phone_detector.py and test_entity_detector.py. The NER ones need the model in
+# NER_MODEL_DIR (models/distilbert-ner-int8 by default) and are skipped when it is not there.
+from detectors import detect_emails, detect_phone_numbers, extract_named_entities
+from processor import recognizer, pseudonymize
+
+fn test_detects_single_email():
+    assert_eq(detect_emails("Contact: john.doe@example.com please."), ["john.doe@example.com"])
+
+fn test_detects_multiple_emails():
+    assert_eq(detect_emails("a@example.com and b@test.org"), ["a@example.com", "b@test.org"])
+
+fn test_no_email():
+    assert_eq(detect_emails("no emails here"), [])
+
+fn test_detects_phone_number():
+    assert_eq(detect_phone_numbers("Call +1 (415) 555-1234 now"), ["+1 (415) 555-1234"])
+
+fn test_no_phone():
+    assert_eq(detect_phone_numbers("no phone here"), [])
+
+fn model_present() -> Bool:
+    std.fs.exists(std.env.get("NER_MODEL_DIR").unwrap_or("models/distilbert-ner-int8"))
+
+fn test_extracts_person_and_location():
+    if not model_present():
+        return
+    let r = recognizer().unwrap()
+    let labels = extract_named_entities(r, "John Doe lives in New York.").unwrap().map(e => e.2)
+    assert_eq(labels.contains("PERSON"), True)
+    assert_eq(labels.contains("GPE"), True)
+
+fn test_pseudonymizes_person_email_and_phone():
+    if not model_present():
+        return
+    let r = recognizer().unwrap()
+    let out = pseudonymize(r, "John Doe from New York: +1 (415) 555-1234, john.doe@example.com").unwrap()
+    assert_eq(out.contains("John Doe"), False)
+    assert_eq(out.contains("New York"), False)
+    assert_eq(out.contains("+1 (415) 555-1234"), False)
+    assert_eq(out.contains("john.doe@example.com"), False)
+
+fn test_text_without_pii_is_unchanged():
+    if not model_present():
+        return
+    let r = recognizer().unwrap()
+    assert_eq(pseudonymize(r, "The sky is blue.").unwrap(), "The sky is blue.")
